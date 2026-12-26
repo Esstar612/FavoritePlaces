@@ -1481,3 +1481,51 @@ none
 ### Later
 - Run all 6 `web_search` cases x 3 on the final prompt the next time the
   set is run.
+
+---
+
+## 2026-12-26: Backend test suite and a tested deploy
+
+### What we built
+- 65 Vitest and Supertest tests for the Express backend in `backend/test/`
+  (4 files): health, 404, malformed JSON, auth on every router, input
+  validation, and success and error paths of all 11 routes. Firebase Admin
+  (with an in-memory Firestore), Gemini, Vision and `fetch` are mocked.
+- The Express app moved to `backend/app.js`; `server.js` initializes Firebase
+  and listens. Tests are kept out of the image.
+- The backend Cloud Build trigger runs `npm ci && npm test` in
+  `node:20-alpine` before it builds, so a failing test stops the deploy.
+- `.github/workflows/backend-ci.yml` runs the tests on PRs and `main` pushes
+  that change `backend/`.
+
+### Decisions made
+- Vitest 4, not 5: Vitest 5 needs Node 22, and the backend image is Node 20.
+- Vitest over `node:test`: module mocking in `node:test` is experimental and
+  needs Node 22.3, while the route modules create their clients at import.
+- The test step is in the trigger's inline build, so the gate is managed by
+  Terraform with the rest of the trigger.
+
+### Numbers measured
+- `npm test`: 65 passed, 4 files, locally and under Node 20 from a clean
+  `npm ci`.
+- Terraform plan: 0 to add, 1 to change, 0 to destroy
+  (`google_cloudbuild_trigger.backend`); apply: 0 added, 1 changed, 0
+  destroyed.
+- Cloud Build `21600538-8f6a-45c6-b1a7-b2795b832a1b` on `70e328f`: SUCCESS,
+  `Test` step 65 passed in 20.6 s, 1m47s overall; serves
+  `favorite-places-backend-00113-r89` on 100 percent of traffic.
+- `backend-ci.yml` run 51935496622: passed in 20 s, 65 passed in 656 ms.
+
+### Problems hit and how we solved them
+- The routes call `admin.firestore()` and build the Gemini client at import,
+  so the app could not be imported without credentials. The tests mock those
+  modules before importing `app.js`, and `server.js` imports `app.js` only
+  after `initializeApp()`.
+
+### Resume claims moved forward
+- **3:** every service now has tests in CI; backend deploys are gated by unit
+  tests (not evals).
+
+### Case study
+- The backend's 65 tests run in CI and as the first Cloud Build step, so a
+  failing test never reaches Cloud Run.
