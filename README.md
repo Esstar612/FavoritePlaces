@@ -137,6 +137,7 @@ Flutter app (Android + web)
 | `firebase-hosting-merge.yml` | pushes to `main` that change `mobile/` | analyze, tests, then deploy the web app to Firebase Hosting |
 | `deploy-appetize.yml` | pushes to `main` that change `mobile/` | tests, then build the APK and upload it to Appetize |
 | `codeql.yml` | PRs, pushes and a schedule | code scanning |
+| `infra-ci.yml` | PRs and pushes to `main` that change `infra/` or the rules files | `terraform fmt` and `validate` on [`infra/terraform`](infra/terraform/README.md) |
 
 - **The eval gate:** 32 cases x 3 repetitions x 2 providers = 192 agent runs
   in LangSmith. `grounded` and `no_forbidden` must be 1.0, and every other
