@@ -1,10 +1,10 @@
 # Favorite Places - Mobile App
 
-Flutter mobile application for iOS and Android.
+Flutter app for Android and the web.
 
 ## 🚀 Features
 
-- 📱 Cross-platform (iOS & Android)
+- 📱 Android and the web from one codebase
 - 🔐 User authentication (Email/Password, Google Sign-In)
 - 📸 Photo capture and upload
 - 🗺️ Google Maps location picker
@@ -19,8 +19,8 @@ Flutter mobile application for iOS and Android.
 
 ## 📋 Prerequisites
 
-- Flutter 3.7+ ([install](https://docs.flutter.dev/get-started/install))
-- Xcode (for iOS development)
+- Flutter 3.47.5, the version in `.fvmrc` ([install](https://docs.flutter.dev/get-started/install))
+- Chrome (for the web app)
 - Android Studio (for Android development)
 - Firebase project ([create one](https://console.firebase.google.com/))
 - Google Maps API key ([get one](https://console.cloud.google.com/))
@@ -46,34 +46,25 @@ cp lib/config.example.dart lib/config.dart
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
 2. Create a new project or select existing
-3. Enable **Maps SDK for Android**
-4. Enable **Maps SDK for iOS**
-5. Go to **Credentials** → **Create Credentials** → **API Key**
-6. Copy the API key
+3. Enable **Maps SDK for Android**, **Maps JavaScript API**, **Maps Static API**
+   and **Places API (New)**
+4. Go to **Credentials** → **Create Credentials** → **API Key**, and make the
+   keys `lib/config.example.dart` describes
 
 #### 2c. Edit Config File
 
-Open `lib/config.dart` and add your keys:
+Open `lib/config.dart` and fill in the values `config.example.dart` names:
 
-```dart
-import 'dart:io';
+- `_webMapsKey`: restricted by HTTP referrer to the hosting domain
+- `_mobileMapsKey`: restricted by API only
+- `backendUrl`: the Express backend. The deployed one is
+  `https://favorite-places-backend-671529202846.us-central1.run.app`; locally
+  it runs on port 8080 (`http://localhost:8080` on the web,
+  `http://10.0.2.2:8080` from the Android emulator)
+- `agentUrl`: the outing agent, `http://localhost:8001` locally
 
-class AppConfig {
-  // Google Maps API Key
-  static const String googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY_HERE';
-  
-  // Backend URL
-  static const String backendUrl = Platform.isAndroid 
-      ? 'http://10.0.2.2:3000'      // Android emulator
-      : 'http://localhost:3000';     // iOS simulator
-  
-  // For physical devices on same WiFi:
-  // static const String backendUrl = 'http://192.168.1.XXX:3000';
-  
-  // For production (after deploying backend):
-  // static const String backendUrl = 'https://your-backend.run.app';
-}
-```
+The native Android Maps SDK takes a third key in
+`android/app/src/main/AndroidManifest.xml`.
 
 ### Step 3: Setup Firebase
 
@@ -90,13 +81,10 @@ class AppConfig {
 3. Download `google-services.json`
 4. Place in `android/app/`
 
-#### 3c. Add iOS App
+#### 3c. Web App
 
-1. In Firebase Console, click **Add app** → **iOS**
-2. Bundle ID: `com.star.favorite-places`
-3. Download `GoogleService-Info.plist`
-4. Open `ios/Runner.xcworkspace` in Xcode
-5. Drag `GoogleService-Info.plist` into Runner folder
+The web Firebase config is committed in `lib/firebase_options_web.dart`. A
+Firebase web config is public by design; access is enforced by security rules.
 
 #### 3d. Enable Firebase Services
 
@@ -170,11 +158,10 @@ flutterfire configure
 flutter run
 ```
 
-#### iOS Simulator
+#### Web
 
 ```bash
-# Open simulator, then:
-flutter run -d ios
+flutter run -d chrome
 ```
 
 #### Physical Device
@@ -220,32 +207,32 @@ lib/
 
 **Where to get it:**
 - [Google Cloud Console](https://console.cloud.google.com/)
-- Enable Maps SDK for Android and iOS
-- Create API key
+- Enable Maps SDK for Android, Maps JavaScript, Maps Static and Places API (New)
+- Create the web and mobile keys, plus the Android SDK key
 
 **Where to put it:**
-- `lib/config.dart` → `googleMapsApiKey`
+- `lib/config.dart` → `_webMapsKey` and `_mobileMapsKey`
+- `android/app/src/main/AndroidManifest.xml` → the Android Maps SDK key
 
 ### 2. Firebase Configuration
 
 **Where to get it:**
 - [Firebase Console](https://console.firebase.google.com/)
 - Download `google-services.json` (Android)
-- Download `GoogleService-Info.plist` (iOS)
 
 **Where to put it:**
 - `android/app/google-services.json`
-- `ios/Runner/GoogleService-Info.plist`
+- The web config is already in `lib/firebase_options_web.dart`
 
 ### 3. Backend URL
 
 **Local Development:**
-- Android emulator: `http://10.0.2.2:3000`
-- iOS simulator: `http://localhost:3000`
-- Physical device: `http://YOUR_COMPUTER_IP:3000`
+- Web: `http://localhost:8080`
+- Android emulator: `http://10.0.2.2:8080`
+- Physical device: `http://YOUR_COMPUTER_IP:8080`
 
 **Production:**
-- Your deployed backend URL (e.g., Cloud Run URL)
+- `https://favorite-places-backend-671529202846.us-central1.run.app`
 
 ## 🧪 Testing
 
@@ -273,8 +260,8 @@ flutter test integration_test
 ### Firebase Auth not working
 
 **Fix:**
-- Check `google-services.json` and `GoogleService-Info.plist` are in place
-- Verify package name/bundle ID matches Firebase project
+- Check `google-services.json` is in `android/app/`
+- Verify the package name matches the Firebase project
 - Ensure Authentication is enabled in Firebase Console
 
 ### Images not uploading
@@ -290,7 +277,7 @@ flutter test integration_test
 - Ensure backend server is running (`npm run dev`)
 - Check `backendUrl` in `lib/config.dart`
 - For Android emulator, use `10.0.2.2` not `localhost`
-- For iOS simulator, use `localhost`
+- On the web, use `localhost` and add the app's origin to the backend's `CORS_ORIGIN`
 - For physical device, use your computer's IP address
 
 ### "Permission denied" on Firestore
@@ -304,17 +291,9 @@ flutter test integration_test
 
 **Fix:**
 - **Android:** Check permissions in `AndroidManifest.xml`
-- **iOS:** Check permissions in `Info.plist`
+- **Web:** Allow location access in the browser
 - Enable location services on device
 - Grant location permission when prompted
-
-### iOS build fails
-
-**Fix:**
-- Open `ios/Runner.xcworkspace` in Xcode
-- Select correct Team in Signing & Capabilities
-- Change Bundle Identifier if needed
-- Run `pod install` in `ios/` directory
 
 ## 📱 Building for Release
 
@@ -330,19 +309,14 @@ flutter build appbundle --release
 
 Output: `build/app/outputs/`
 
-### iOS
+### Web
 
 ```bash
-# Build for iOS
-flutter build ios --release
-
-# Open in Xcode to archive and upload
-open ios/Runner.xcworkspace
+flutter build web --release
 ```
 
-Then in Xcode:
-1. Product → Archive
-2. Distribute App → App Store Connect
+Output: `build/web/`. CI deploys it to Firebase Hosting on pushes to `main`
+that change `mobile/`.
 
 ## 🔒 Security Best Practices
 
