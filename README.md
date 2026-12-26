@@ -136,6 +136,7 @@ Flutter app (Android + web)
 | `mobile-ci.yml` | PRs that change `mobile/` | analyze, tests, a web build and an APK build |
 | `firebase-hosting-merge.yml` | pushes to `main` that change `mobile/` | analyze, tests, then deploy the web app to Firebase Hosting |
 | `deploy-appetize.yml` | pushes to `main` that change `mobile/` | tests, then build the APK and upload it to Appetize |
+| `backend-ci.yml` | PRs and pushes to `main` that change `backend/` | the backend test suite |
 | `codeql.yml` | PRs, pushes and a schedule | code scanning |
 | `infra-ci.yml` | PRs and pushes to `main` that change `infra/` or the rules files | `terraform fmt` and `validate` on [`infra/terraform`](infra/terraform/README.md) |
 
@@ -148,8 +149,9 @@ Flutter app (Android + web)
   `main` branch.
 - The mobile workflows all read the Flutter version from `mobile/.fvmrc`.
 - The backend is built and deployed by a Cloud Build trigger on pushes to
-  `main` that change `backend/` (see [`infra/terraform`](infra/terraform/README.md));
-  the command below is for a manual deploy.
+  `main` that change `backend/` (see [`infra/terraform`](infra/terraform/README.md)).
+  Its first step runs `npm ci` and `npm test`, so a failing test stops the
+  deploy. The command below is for a manual deploy.
 
 ---
 
@@ -269,10 +271,12 @@ REST key can only be limited by API and a quota cap.
 ```bash
 cd mobile && flutter test     # 131 tests
 cd agent && pytest            # 291 tests
+cd backend && npm test        # 65 tests
 ```
 
-The counts are from the latest runs. The backend has no automated tests yet;
-its endpoints are checked by hand with `curl` after each deploy.
+The counts are from the latest runs. Backend tests use Vitest and Supertest
+with Firebase Admin, Gemini, Vision and the Maps call mocked, so they need no
+network or credentials.
 
 ---
 
