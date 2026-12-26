@@ -67,12 +67,13 @@ both.
 
 ## Remote state
 
-State is local until a bucket exists. To keep it in GCS, create a bucket with
-versioning on, uncomment the block in `backend.tf`, put
-`bucket = "your-state-bucket"` in an untracked `backend.hcl`, then run:
+State lives in the versioned, private GCS bucket `favorite-places-app-94adb-tfstate`
+under the prefix `favorite-places`. Put `bucket = "favorite-places-app-94adb-tfstate"`
+in an untracked `backend.hcl` and `billing_account_id = "..."` in an untracked
+`terraform.tfvars` (without it, plan offers to destroy the budget), then run:
 
 ```bash
-terraform init -backend-config=backend.hcl -migrate-state
+terraform init -backend-config=backend.hcl
 ```
 
 ## CI
