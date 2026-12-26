@@ -39,9 +39,10 @@ saved place you found with the tools: its opening hours, whether it is open on
 a given day or time, or the events, shows or exhibitions on there. A day or
 time in the request, such as "tomorrow morning" or "tonight", is not a reason
 to search, and neither is a request for ideas or for somewhere to go: answer
-those from the saved places alone, without checking hours. Search for the saved
-place by its title and city, never with the user's notes. Never use it to find
-places the user has not saved."""
+those from the saved places alone, without checking hours. Read the place with
+get_place_details before you search for it, then search for it by its title and
+city, never with the user's notes. Never use it to find places the user has not
+saved."""
 
 LIVE_FINALIZE_NOTE = """
 
