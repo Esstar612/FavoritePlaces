@@ -34,19 +34,26 @@ per leg. Present the stops in the order plan_route returns."""
 
 WEB_SEARCH_NOTE = """
 
-You can also use web_search, only to check live details of saved places you
-found with the tools: opening hours, whether a place is open on a given day or
-time, and events, shows or exhibitions on there. Use it when the user asks
-about hours, whether a place is open, or what's on. Search for the saved place
-by its title and city, never with the user's notes. Never use it to find places
-the user has not saved."""
+You can also use web_search, but only when the user asks for live details of a
+saved place you found with the tools: its opening hours, whether it is open on
+a given day or time, or the events, shows or exhibitions on there. A day or
+time in the request, such as "tomorrow morning" or "tonight", is not a reason
+to search, and neither is a request for ideas or for somewhere to go: answer
+those from the saved places alone, without checking hours. Search for the saved
+place by its title and city, never with the user's notes. Never use it to find
+places the user has not saved."""
 
 LIVE_FINALIZE_NOTE = """
 
 For each recommended place you checked with web_search, put what you found
 about its hours or events in live_info, in one short sentence, and the URLs of
 the results that support it in source_urls. Leave both empty for places you
-did not check, and never state live hours or events from memory."""
+did not check, and never state live hours or events from memory.
+
+A question about the hours or events of a saved place the user named is a clear
+request, even with only a day or time: recommend that place with what you
+found, with confidence 0.9 or more, and do not ask what kind of activity they
+want."""
 
 FINALIZE_PROMPT = """Now give the final answer in the required format: a short
 overview, the kind of answer, and the recommended places, using only place IDs

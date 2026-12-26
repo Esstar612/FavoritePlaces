@@ -15,7 +15,7 @@ from outing_agent.graph.builder import build_graph
 from outing_agent.places.store import FixturePlacesStore
 from outing_agent.providers.factory import get_chat_model
 from outing_agent.run import run_recommendation
-from outing_agent.tools.web_search import WEB_SEARCH_PROVIDERS, web_search_max_uses
+from outing_agent.tools.web_search import WEB_SEARCH_PROVIDERS
 
 DEFAULT_REPETITIONS = 3
 MAX_CONCURRENCY = 4
@@ -27,7 +27,7 @@ WEB_SEARCH_CASE_SETS = {"web_search"}
 def eval_web_search_max_uses(provider: str, case_set: str) -> int | None:
     if case_set in WEB_SEARCH_CASE_SETS and provider in WEB_SEARCH_PROVIDERS:
         return config.WEB_SEARCH_MAX_USES
-    return web_search_max_uses(provider)
+    return None
 
 
 def eval_providers(provider: str, case_set: str) -> list[str]:
