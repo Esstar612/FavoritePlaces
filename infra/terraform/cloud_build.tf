@@ -59,6 +59,14 @@ resource "google_cloudbuild_trigger" "backend" {
     }
 
     step {
+      id         = "Test"
+      name       = "node:20-alpine"
+      dir        = "backend"
+      entrypoint = "sh"
+      args       = ["-c", "npm ci && npm test"]
+    }
+
+    step {
       id   = "Build"
       name = "gcr.io/cloud-builders/docker"
       args = ["build", "--no-cache", "-t", local.backend_image, "backend", "-f", "backend/Dockerfile"]
