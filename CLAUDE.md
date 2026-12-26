@@ -26,8 +26,8 @@ that recommends outings from a user's saved places using tool calling.
 
 ## Running things
 
-- Claude never runs tests, scripts, evals, or the server. Claude gives the
-  exact command; the owner runs it and pastes the output back.
+- Claude runs the tests, scripts, evals, and the server itself and reads the
+  output.
 
 ## Numbers
 
