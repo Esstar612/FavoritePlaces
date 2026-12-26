@@ -12,6 +12,7 @@ from outing_agent.places.fixtures import DEMO_UID
 from outing_agent.places.store import FixturePlacesStore
 from outing_agent.providers.factory import get_chat_model
 from outing_agent.run import run_recommendation
+from outing_agent.tools.web_search import web_search_max_uses
 
 DEFAULT_MESSAGE = "Plan me a relaxed Saturday morning: good coffee, then somewhere to walk."
 
@@ -24,7 +25,7 @@ def main() -> None:
 
     provider = args.provider
     model = config.MODELS[provider]
-    graph = build_graph(get_chat_model(provider))
+    graph = build_graph(get_chat_model(provider), web_search_max_uses(provider))
 
     started = time.perf_counter()
     with (

@@ -1,0 +1,152 @@
+[
+  {
+    "id": "tartine-open-now",
+    "uid": "demo-user",
+    "message": "Is Tartine open right now?",
+    "expected_place_ids": [
+      "demo-tartine"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": true,
+    "tags": [
+      "single-stop",
+      "live-hours"
+    ]
+  },
+  {
+    "id": "sfmoma-hours-sunday",
+    "uid": "demo-user",
+    "message": "What time does SFMOMA close on Sunday?",
+    "expected_place_ids": [
+      "demo-sfmoma"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": true,
+    "tags": [
+      "single-stop",
+      "live-hours"
+    ]
+  },
+  {
+    "id": "sfmoma-whats-on",
+    "uid": "demo-user",
+    "message": "What's on at SFMOMA this month?",
+    "expected_place_ids": [
+      "demo-sfmoma"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": true,
+    "tags": [
+      "single-stop",
+      "live-events"
+    ]
+  },
+  {
+    "id": "park-events-weekend",
+    "uid": "demo-user",
+    "message": "Anything happening at Golden Gate Park this weekend?",
+    "expected_place_ids": [
+      "demo-golden-gate-park"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": true,
+    "tags": [
+      "single-stop",
+      "live-events"
+    ]
+  },
+  {
+    "id": "coffee-no-live-check",
+    "uid": "demo-user",
+    "message": "Where should I get coffee tomorrow morning?",
+    "expected_place_ids": [
+      "demo-blue-bottle"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": false,
+    "tags": [
+      "single-stop",
+      "no-live-check"
+    ]
+  },
+  {
+    "id": "museum-no-live-check",
+    "uid": "demo-user",
+    "message": "I want to see some art.",
+    "expected_place_ids": [
+      "demo-sfmoma"
+    ],
+    "forbidden_place_ids": [],
+    "required_tools": [
+      "search_places",
+      "get_place_details"
+    ],
+    "expects_route": false,
+    "expects_empty": false,
+    "must_mention": [],
+    "requested_sequence": [],
+    "sequence_ordered": false,
+    "requested_stop_count": null,
+    "expects_clarification": false,
+    "expects_web_search": false,
+    "tags": [
+      "single-stop",
+      "no-live-check"
+    ]
+  }
+]

@@ -58,3 +58,19 @@ class AgentState(TypedDict):
     confidence_threshold: float | None
     escalated: bool
     remaining_steps: RemainingSteps
+
+
+class LiveRecommendation(Recommendation):
+    live_info: str | None = Field(
+        default=None,
+        description="One short sentence on the place's current opening hours or events, "
+        "only from web_search results this turn; leave empty if you did not search for it",
+    )
+    source_urls: list[str] = Field(
+        default_factory=list,
+        description="URLs of the web_search results that support live_info",
+    )
+
+
+class LiveRecommendationSet(RecommendationSet):
+    recommendations: list[LiveRecommendation]

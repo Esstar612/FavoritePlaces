@@ -1213,3 +1213,51 @@ none
 ### Later
 - Identify Claude's vague run that didn't escalate in experiment
   `outing-agent-main-anthropic-e5164c69`.
+
+## 2026-12-26: Web search for live hours and events
+
+### What we built
+- Anthropic's server-side web search tool (`web_search_20260318`,
+  `allowed_callers: ["direct"]`) on the agent, behind `WEB_SEARCH_ENABLED`
+  (default off) and capped by `WEB_SEARCH_MAX_USES` (default 3). Claude only.
+- A prompt note that limits searches to saved places' hours, opening and
+  events, searched by title and city, never with the user's notes.
+- A finalize schema with `live_info` and `source_urls` per recommendation,
+  used only when web search is on. A live detail is kept only when one of its
+  URLs came back from a search, and it is appended to `reason` with
+  `(Source: domain)` so the Plan screen shows it unchanged. Sources are also
+  returned per recommendation and in a top-level `sources`.
+- Web searches logged in `tool_calls` (name `web_search`, the query, and the
+  number of results in `matched`), and `source_urls` in the run log.
+- `pause_turn` replies go back to the agent node instead of to finalize.
+- A `web_search` eval case set (6 cases) with `web_search_when_live` and
+  `cites_live_sources` scorers, run on request on Claude only.
+
+### Decisions made
+- **Server tool over a client search tool:** the agent already calls the
+  Anthropic API, so there is no new vendor or key. Rejected a third-party
+  search API for that reason.
+- **Direct calls instead of dynamic filtering:** dynamic filtering runs
+  searches inside code execution, so results arrive nested and the run can't
+  ground sources against them as simply.
+- **Finalize keeps the web search tool defined** (forced tool choice, so it
+  can't search there), because the history it sends back holds the search
+  blocks.
+- **Off by default** so the main eval gate and production behave as before
+  until it is switched on.
+
+### Numbers measured
+- none yet. No paid eval run, so no web search scores; the owner's `pytest -q`
+  output is still to be pasted.
+
+### Problems hit and how we solved them
+- The Anthropic SDK now uses `httpx2`, so the mocked transport in the tests
+  is an `httpx2.MockTransport`.
+
+### Resume claims moved forward
+- **1:** another tool on the provider-agnostic agent, gated to the provider
+  that supports it.
+
+### Case study
+- The outing agent can check a saved place's live hours and events with web
+  search and cites its sources.

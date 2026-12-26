@@ -71,7 +71,7 @@ def test_eval_target_passes_clarification_through(monkeypatch):
         return Result()
 
     monkeypatch.setattr(run_evals, "get_chat_model", lambda provider: None)
-    monkeypatch.setattr(run_evals, "build_graph", lambda model: "graph")
+    monkeypatch.setattr(run_evals, "build_graph", lambda model, web_search_max_uses: "graph")
     monkeypatch.setattr(run_evals, "run_recommendation", fake_run)
     clarification = {
         "original_message": "Plan my Saturday.",

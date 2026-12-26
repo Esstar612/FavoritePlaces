@@ -1,7 +1,13 @@
 import pytest
 
 from evals import scorers
-from evals.dataset import CASE_SETS, REFERENCE_KEYS, load_cases, to_example
+from evals.dataset import (
+    CASE_SETS,
+    OPTIONAL_REFERENCE_KEYS,
+    REFERENCE_KEYS,
+    load_cases,
+    to_example,
+)
 from outing_agent.places.fixtures import FIXTURE_PLACES
 from outing_agent.places.models import CATEGORIES
 
@@ -263,7 +269,8 @@ def test_case_ids_are_unique_across_sets():
 def test_case_is_consistent_with_fixtures(case):
     owned = {uid: {place.id: place for place in places} for uid, places in FIXTURE_PLACES.items()}
     all_ids = {place_id for places in owned.values() for place_id in places}
-    assert set(to_example(case)["outputs"]) == set(REFERENCE_KEYS)
+    reference_keys = set(to_example(case)["outputs"])
+    assert set(REFERENCE_KEYS) <= reference_keys <= {*REFERENCE_KEYS, *OPTIONAL_REFERENCE_KEYS}
     assert case["uid"] in owned
     assert set(case["expected_place_ids"]) <= set(owned[case["uid"]])
     assert set(case["forbidden_place_ids"]) <= all_ids

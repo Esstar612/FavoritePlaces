@@ -92,6 +92,13 @@ python -m evals.show_runs --experiment EXPERIMENT_NAME --case five-stars-only
 - The holdout runs on request only:
   `python -m evals.sync_dataset --cases holdout` then
   `python -m evals.run_evals --cases holdout --yes`.
+- The web search cases (`evals/cases_web_search.json`, 6 cases) also run on
+  request only, on Claude only, with web search on whatever
+  `WEB_SEARCH_ENABLED` says: `python -m evals.sync_dataset --cases web_search`
+  then `python -m evals.run_evals --cases web_search --yes`. They score
+  `web_search_when_live` (searched when the user asked about hours, opening or
+  what's on, and not otherwise) and `cites_live_sources`. Each search is billed
+  on top of tokens.
 
 ## CI and deploy
 
@@ -125,6 +132,20 @@ production, because runs there read real users' notes.
 | `CHECK_REVOKED` | `false` | also reject revoked sessions |
 | `CORS_ORIGINS` | the two Firebase Hosting origins | comma-separated origins the web app may call from |
 | `CORS_ORIGIN_REGEX` | `http://localhost` or `127.0.0.1`, any port | for `flutter run -d chrome` |
+| `WEB_SEARCH_ENABLED` | `false` | let Claude check live hours and events with Anthropic's web search tool |
+| `WEB_SEARCH_MAX_USES` | `3` | searches allowed per request; product choice, not a measured figure |
+
+### Live hours and events
+
+With `WEB_SEARCH_ENABLED=true` and the Anthropic provider, the agent gets
+Anthropic's server-side `web_search_20260318` tool (direct calls only, capped
+by `WEB_SEARCH_MAX_USES`). It searches only to check saved places' hours,
+whether they're open, or what's on. A recommendation keeps a live detail only
+when it names a URL that a search actually returned; that detail is added to
+`reason` as `... (Source: example.com)`, so the app shows it with no change,
+and the sources are listed per recommendation and in a top-level `sources`.
+Each search appears in `tool_calls` as `web_search` with its query. OpenAI runs
+never get the tool.
 
 ### Escalation
 

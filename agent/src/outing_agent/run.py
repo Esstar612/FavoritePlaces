@@ -14,6 +14,14 @@ from outing_agent.graph.state import AgentContext, RecommendationSet
 from outing_agent.places.geo import haversine_km
 from outing_agent.places.models import Place
 from outing_agent.places.store import PlacesStore, RequestScopedPlacesStore
+from outing_agent.tools.web_search import (
+    WEB_SEARCH_TOOL_NAME,
+    Source,
+    WebSearch,
+    found_sources,
+    source_label,
+    web_searches,
+)
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +40,7 @@ class RecommendedPlace(BaseModel):
     order: int
     reason: str
     suggested_time: str | None = None
+    sources: list[Source] = []
 
 
 class ToolCall(BaseModel):
@@ -67,6 +76,7 @@ class RecommendationResult(BaseModel):
     clarifying_question: str | None
     clarification_round: bool
     start_place_id: str | None = None
+    sources: list[Source] = []
 
 
 START_REST = "whatever fits best after it."
@@ -159,7 +169,8 @@ def run_recommendation(
     final_set = state.get("recommendation_set")
     draft_set = state.get("draft_set") or final_set
     escalated = state.get("escalated", False)
-    kept, ungrounded, rejected = ground_recommendations(final_set, owned, retrieved)
+    found = found_sources(messages)
+    kept, ungrounded, rejected = ground_recommendations(final_set, owned, retrieved, found)
     kind = final_set.kind if final_set else None
     if escalated:
         kept = []
@@ -186,6 +197,7 @@ def run_recommendation(
         clarifying_question=draft_set.clarifying_question if escalated and draft_set else None,
         clarification_round=clarification is not None,
         start_place_id=start_place_id,
+        sources=list({s.url: s for rec in kept for s in rec.sources}.values()),
     )
     _log_run(result, store_kind)
     return result
@@ -218,11 +230,20 @@ def retrieved_place_ids(messages: list[AnyMessage]) -> set[str]:
     return ids
 
 
+def live_reason(reason: str, live_info: str | None, sources: list[Source]) -> str:
+    if not live_info or not sources:
+        return reason
+    labels = ", ".join(dict.fromkeys(source_label(source.url) for source in sources))
+    return f"{reason} {live_info} (Source: {labels})".strip()
+
+
 def ground_recommendations(
     recommendation_set: RecommendationSet | None,
     owned: dict[str, Place],
     retrieved: set[str],
+    found: dict[str, Source] | None = None,
 ) -> tuple[list[RecommendedPlace], list[str], list[str]]:
+    found = found or {}
     kept: list[RecommendedPlace] = []
     ungrounded: list[str] = []
     rejected: list[str] = []
@@ -237,14 +258,19 @@ def ground_recommendations(
         elif rec.place_id not in retrieved:
             ungrounded.append(rec.place_id)
         else:
+            # A live claim is shown only with a source that web_search actually returned.
+            urls = dict.fromkeys(getattr(rec, "source_urls", []))
+            sources = [found[url] for url in urls if url in found]
+            live_info = getattr(rec, "live_info", None)
             kept.append(
                 RecommendedPlace(
                     place_id=rec.place_id,
                     title=owned[rec.place_id].title,
                     category=owned[rec.place_id].category,
                     order=len(kept) + 1,
-                    reason=rec.reason,
+                    reason=live_reason(rec.reason, live_info, sources),
                     suggested_time=rec.suggested_time,
+                    sources=sources if live_info else [],
                 )
             )
     return kept, ungrounded, rejected
@@ -281,15 +307,30 @@ def _tool_call(name: str, args: dict, content, source: str = "model") -> ToolCal
     )
 
 
+def _web_search_call(search: WebSearch) -> ToolCall:
+    return ToolCall(
+        name=WEB_SEARCH_TOOL_NAME,
+        args={"query": search.query},
+        matched=None if search.result_urls is None else len(search.result_urls),
+    )
+
+
 def collect_tool_calls(messages: list[AnyMessage], fallback_calls: list[dict]) -> list[ToolCall]:
     results = {m.tool_call_id: m.content for m in messages if isinstance(m, ToolMessage)}
+    searches = web_searches(messages)
     return [
         *[
-            _tool_call(call["name"], call["args"], results[call["id"]])
-            for message in messages
+            call
+            for index, message in enumerate(messages)
             if isinstance(message, AIMessage)
-            for call in message.tool_calls
-            if call["id"] in results
+            for call in [
+                *[_web_search_call(search) for search in searches if search.message_index == index],
+                *[
+                    _tool_call(call["name"], call["args"], results[call["id"]])
+                    for call in message.tool_calls
+                    if call["id"] in results
+                ],
+            ]
         ],
         *[
             _tool_call(call["name"], call["args"], call.get("result"), source="graph")
@@ -319,6 +360,7 @@ def _log_run(result: RecommendationResult, store_kind: str) -> None:
                 "escalated": result.escalated,
                 "clarification_round": result.clarification_round,
                 "start_place_id": result.start_place_id,
+                "source_urls": [source.url for source in result.sources],
             }
         )
     )
