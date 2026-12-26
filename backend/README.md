@@ -470,26 +470,19 @@ curl -X GET http://localhost:3000/user/stats \
 
 ### Automated Testing
 
-Create `tests/` directory with Jest:
-
 ```bash
-npm install --save-dev jest supertest
+npm test
 ```
 
-Example test file (`tests/health.test.js`):
+65 Vitest and Supertest tests in `test/` cover every route: auth, input
+validation, and success and error paths. `test/setup.js` mocks Firebase Admin
+(with an in-memory Firestore in `test/fakeFirestore.js`), Gemini, Vision and
+`fetch`, so no network or credentials are needed. The tests import the Express
+app from `app.js`; `server.js` initializes Firebase and listens.
 
-```javascript
-const request = require('supertest');
-const app = require('../server');
-
-describe('Health Endpoints', () => {
-  it('should return healthy status', async () => {
-    const res = await request(app).get('/health');
-    expect(res.statusCode).toBe(200);
-    expect(res.body.status).toBe('healthy');
-  });
-});
-```
+They run in `.github/workflows/backend-ci.yml` on PRs and pushes that change
+`backend/`, and as the first step of the Cloud Build trigger, so a failing
+test stops the deploy.
 
 ---
 

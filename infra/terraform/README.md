@@ -14,7 +14,7 @@ live resources into state instead of creating new ones.
 | `artifact_registry.tf` | Docker repos `outing-agent` (with the deployer's writer role) and `cloud-run-source-deploy` |
 | `secrets.tf` | Secret `anthropic-api-key` and the agent runtime's accessor role. Never its versions or value |
 | `cloud_run.tf` | Cloud Run services `favorite-places-agent` (public invoker) and `favorite-places-backend` (invoker check off) |
-| `cloud_build.tf` | The trigger that builds and deploys the backend on pushes to `main` that change `backend/` |
+| `cloud_build.tf` | The trigger that tests, builds and deploys the backend on pushes to `main` that change `backend/`; a failing `npm test` stops the deploy |
 | `firebase.tf` | Firebase project, Hosting site, Firestore `(default)` database and its composite index, the Storage bucket with CORS from `storage.cors.json`, and the Firestore and Storage rules from `firestore.rules` and `storage.rules` |
 | `budget.tf` | The US$10 monthly budget, only when `billing_account_id` is set |
 
