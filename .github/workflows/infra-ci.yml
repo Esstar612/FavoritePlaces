@@ -1,0 +1,38 @@
+name: Terraform checks
+
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - 'firestore.rules'
+      - 'storage.rules'
+      - 'storage.cors.json'
+      - '.github/workflows/infra-ci.yml'
+  push:
+    branches: [ main ]
+    paths:
+      - 'infra/**'
+      - 'firestore.rules'
+      - 'storage.rules'
+      - 'storage.cors.json'
+      - '.github/workflows/infra-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: fmt and validate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - run: terraform fmt -check -recursive -diff
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
