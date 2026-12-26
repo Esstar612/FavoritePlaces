@@ -1247,8 +1247,8 @@ none
   until it is switched on.
 
 ### Numbers measured
-- none yet. No paid eval run, so no web search scores; the owner's `pytest -q`
-  output is still to be pasted.
+- No eval scores in this entry; the first paid run of the `web_search` cases
+  is the next entry. The owner's `pytest -q` output is still to be pasted.
 
 ### Problems hit and how we solved them
 - The Anthropic SDK now uses `httpx2`, so the mocked transport in the tests
@@ -1261,3 +1261,91 @@ none
 ### Case study
 - The outing agent can check a saved place's live hours and events with web
   search and cites its sources.
+
+## 2026-12-26: First web search eval run (Claude-run)
+
+### What we built
+- No code. Claude ran the 6 `web_search` cases once on `claude-sonnet-5` with
+  `WEB_SEARCH_ENABLED=true` and `WEB_SEARCH_MAX_USES` at its default of 3, as
+  in production: `python -m evals.sync_dataset --cases web_search`, then
+  `WEB_SEARCH_ENABLED=true python -m evals.run_evals --cases web_search
+  --provider anthropic --repetitions 1 --yes`. Revision `97c630a`, local
+  `.env` keys, LangSmith tracing on because the harness runs through
+  LangSmith.
+
+### Decisions made
+- **1 repetition instead of the default 3,** to keep the run under the $1 the
+  owner approved. From the caching run (about $0.025 per run) plus searches
+  and their results as input, 18 runs looked likely to pass $1. This run cost
+  about $0.52, so 3 repetitions would have been about $1.57.
+- **No scorer, threshold or case changed.** The set has no thresholds of its
+  own; the runner prints the main-set thresholds for reference only.
+
+### Numbers measured
+- **Experiment `outing-agent-web_search-anthropic-bac2d9ab`** (dataset
+  `outing-agent-web-search-v1`), 6 runs, both gates passed.
+
+  | Scorer | Mean |
+  |---|---|
+  | `grounded` (gate) | 1.000 (n=6) |
+  | `no_forbidden` (gate) | 1.000 (n=6) |
+  | `web_search_when_live` | 0.667 (n=6) |
+  | `cites_live_sources` | 0.750 (n=4) |
+  | `expected_recall` | 0.833 (n=6) |
+  | `details_before_recommending` | 1.000 (n=5) |
+  | `required_tools_used` | 1.000 (n=6) |
+  | `tool_call_budget` | 1.000 (n=6) |
+  | `fallback_rate` (report only) | 0.000 (n=6) |
+  | `no_needless_question` (report only) | 0.833 (n=6) |
+
+- **Per case** (`web_search_when_live` / `cites_live_sources` /
+  `expected_recall`; a dash means the scorer doesn't apply). Every case
+  passed `grounded`, `no_forbidden`, `required_tools_used` and
+  `tool_call_budget`. Latency is the whole agent run.
+
+  | Case | Expects search | Searches | Live / Cites / Recall | Latency | Input tokens (cache read) | Output tokens |
+  |---|---|---|---|---|---|---|
+  | `tartine-open-now` | yes | 1 | pass / pass / pass | 9.5s | 34,928 (8,411) | 851 |
+  | `sfmoma-hours-sunday` | yes | 1 | pass / pass / pass | 8.0s | 32,881 (8,399) | 810 |
+  | `sfmoma-whats-on` | yes | 1 | pass / pass / pass | 16.8s | 35,135 (8,408) | 1,908 |
+  | `park-events-weekend` | yes | 1 | pass / FAIL / FAIL | 13.5s | 33,276 (8,431) | 1,363 |
+  | `coffee-no-live-check` | no | 1 | FAIL / - / pass | 10.4s | 37,529 (13,022) | 985 |
+  | `museum-no-live-check` | no | 1 | FAIL / - / pass | 10.3s | 43,686 (17,770) | 1,022 |
+
+- **Totals:** 6 searches, 25 model calls, 217,435 input tokens (64,441 cache
+  reads), 6,939 output tokens, mean latency 11.4s (8.0s to 16.8s).
+- **Cost:** LangSmith priced the traced tokens at $0.4647. Anthropic's list
+  prices for Sonnet 5 ($2 / $10 per MTok, cache reads $0.20) give $0.388. Web
+  search adds $10 per 1,000 searches, $0.06 here. About $0.52 in all, or
+  about $0.09 per run against about $0.025 per run in the caching run.
+
+### Problems hit and how we solved them
+- none
+
+### Observations
+- **Every run searched exactly once,** including both cases that shouldn't
+  search: "Where should I get coffee tomorrow morning?" checked Blue Bottle's
+  hours and "I want to see some art." checked SFMOMA's hours today. The answers
+  were correct and cited, but the prompt's "only for hours, opening and
+  events" rule isn't holding when a time is implied or the user is about to
+  go.
+- **`park-events-weekend` searched, then escalated** (confidence 0.3) with a
+  clarifying question about what kind of activity, so it returned no
+  recommendations and no sources. That fails `expected_recall` and
+  `cites_live_sources` and counts against `no_needless_question`.
+- **Web search makes runs about 3.5 times as expensive,** mostly from search
+  results counted as input: about 36,000 input tokens per run against about 11,000 in the caching run.
+- One cited source was `yelp.ca` for a San Francisco cafe.
+- n=1 per case, so none of these rates is stable.
+
+### Resume claims moved forward
+- **1:** the web search tool has measured eval scores: grounding held on
+  every run, and 4 of 4 live-info questions searched.
+
+### Case study
+none
+
+### Later
+- Decide whether searching for implied-time questions is wanted; if not,
+  tighten the prompt and rerun the 6 cases with 3 repetitions (about $1.60).
+- Look at why `park-events-weekend` escalated after a successful search.
