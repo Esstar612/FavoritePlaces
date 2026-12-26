@@ -146,7 +146,9 @@ Flutter app (Android + web)
   through Workload Identity Federation, limited to this repository and the
   `main` branch.
 - The mobile workflows all read the Flutter version from `mobile/.fvmrc`.
-- The backend is deployed by hand with `gcloud run deploy` (see below).
+- The backend is built and deployed by a Cloud Build trigger on every push to
+  `main` (see [`infra/terraform`](infra/terraform/README.md)); the command below is
+  for a manual deploy.
 
 ---
 
@@ -182,7 +184,7 @@ gcloud auth application-default set-quota-project your-project-id
 npm run dev     # http://localhost:8080
 ```
 
-Deploy (the service account and its roles are described in
+Manual deploy (the service account and its roles are described in
 [`backend/README.md`](backend/README.md)):
 
 ```bash

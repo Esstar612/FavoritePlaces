@@ -183,9 +183,10 @@ owns the production key, and a GCP billing budget alert.
 
 ### Rotating the Anthropic key
 
-The production key expires on **2026-12-31**. Create a new key in the same
-Anthropic workspace, then add it as a new secret version without a trailing
-newline. Read it silently, one command at a time:
+The production key (secret `anthropic-api-key` version 3, added 2026-12-24)
+is set to never expire. To rotate it, create a new key in the same Anthropic
+workspace with no expiry, then add it as a new secret version without a
+trailing newline. Read it silently, one command at a time:
 
 ```bash
 read -s "KEY?New Anthropic key: "; echo
