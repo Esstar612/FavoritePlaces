@@ -132,7 +132,7 @@ Flutter app (Android + web)
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `agent-ci.yml` | PRs and pushes to `main` that change `agent/` | pytest, a container check, then on `main` the full eval suite on both providers and a Cloud Run deploy |
+| `agent-ci.yml` | every PR, and pushes to `main` that change `agent/` code (not Markdown) | pytest, a container check, then on `main` the full eval suite on both providers and a Cloud Run deploy |
 | `mobile-ci.yml` | PRs that change `mobile/` | analyze, tests, a web build and an APK build |
 | `firebase-hosting-merge.yml` | pushes to `main` that change `mobile/` | analyze, tests, then deploy the web app to Firebase Hosting |
 | `deploy-appetize.yml` | pushes to `main` that change `mobile/` | tests, then build the APK and upload it to Appetize |
@@ -141,14 +141,15 @@ Flutter app (Android + web)
 
 - **The eval gate:** 32 cases x 3 repetitions x 2 providers = 192 agent runs
   in LangSmith. `grounded` and `no_forbidden` must be 1.0, and every other
-  scorer must clear its provider's threshold, or nothing deploys.
+  scorer must clear its provider's threshold, or nothing deploys. Web search
+  is off in the gate, so CI never pays for searches; only production uses it.
 - **No service account keys.** GitHub Actions signs in to Google Cloud
   through Workload Identity Federation, limited to this repository and the
   `main` branch.
 - The mobile workflows all read the Flutter version from `mobile/.fvmrc`.
-- The backend is built and deployed by a Cloud Build trigger on every push to
-  `main` (see [`infra/terraform`](infra/terraform/README.md)); the command below is
-  for a manual deploy.
+- The backend is built and deployed by a Cloud Build trigger on pushes to
+  `main` that change `backend/` (see [`infra/terraform`](infra/terraform/README.md));
+  the command below is for a manual deploy.
 
 ---
 
@@ -216,7 +217,12 @@ flutter run -d chrome
 flutter test
 ```
 
-Deploy the security rules before using a real project:
+The Firestore and Storage rules and the Firestore index are managed by
+Terraform in [`infra/terraform`](infra/terraform/README.md): it reads
+`firestore.rules` and `storage.rules`, and defines the index in `firebase.tf`.
+Change them, then run `terraform apply` there, and don't also deploy them with
+`firebase deploy`. A fork without the Terraform setup can deploy them once
+with:
 
 ```bash
 firebase deploy --only firestore:rules,storage:rules,firestore:indexes
@@ -262,7 +268,7 @@ REST key can only be limited by API and a quota cap.
 
 ```bash
 cd mobile && flutter test     # 131 tests
-cd agent && pytest            # 263 tests
+cd agent && pytest            # 291 tests
 ```
 
 The counts are from the latest runs. The backend has no automated tests yet;

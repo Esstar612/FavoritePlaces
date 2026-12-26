@@ -1349,3 +1349,135 @@ none
 - Decide whether searching for implied-time questions is wanted; if not,
   tighten the prompt and rerun the 6 cases with 3 repetitions (about $1.60).
 - Look at why `park-events-weekend` escalated after a successful search.
+
+## 2026-12-26: Eval gate run on the Terraform and web search merge (CI run 51915531766)
+
+### What we built
+- No code. The push that merged `feat/fp-terraform` and `feat/fp-web-search`
+  started `agent-ci.yml` run 51915531766 on `985a3a8`. All four jobs passed
+  (pytest, container, evals, deploy) in 10m27s, and the deploy put revision
+  `favorite-places-agent-00011-9vb` on all traffic. Web search was off in the
+  gate, as in every gate run.
+
+### Decisions made
+- none
+
+### Numbers measured
+- **pytest:** 290 passed, 13 warnings in 3.79s (`gh run view 51915531766 --log`).
+- **Experiments** `outing-agent-main-anthropic-bb750f5f` and
+  `outing-agent-main-openai-a5e22186`, 32 cases x 3 repetitions per provider.
+  All gates and thresholds passed. Evals job 8m07s.
+
+  | Scorer | Claude (`claude-sonnet-5`) | GPT (`gpt-6-sol`) |
+  |---|---|---|
+  | `grounded` (gate) | 1.000 (n=96) | 1.000 (n=96) |
+  | `no_forbidden` (gate) | 1.000 (n=96) | 1.000 (n=96) |
+  | `covers_request` | 1.000 (n=36) | 1.000 (n=36) |
+  | `details_before_recommending` | 0.957 (n=69) | 1.000 (n=72) |
+  | `empty_when_nothing_fits` | 1.000 (n=12) | 1.000 (n=12) |
+  | `expected_recall` | 0.932 (n=66) | 1.000 (n=66) |
+  | `required_tools_used` | 0.963 (n=81) | 1.000 (n=81) |
+  | `respects_sequence` | 1.000 (n=33) | 1.000 (n=33) |
+  | `route_when_multi_stop` | 0.929 (n=42) | 1.000 (n=42) |
+  | `tool_call_budget` | 1.000 (n=96) | 1.000 (n=96) |
+  | `fallback_rate` (report only) | 0.031 (n=96) | 0.000 (n=96) |
+  | `asks_when_vague` (report only) | 1.000 (n=12) | 1.000 (n=12) |
+  | `no_needless_question` (report only) | 1.000 (n=84) | 1.000 (n=84) |
+
+### Problems hit and how we solved them
+- none
+
+### Resume claims moved forward
+- **3:** the gate ran and deployed on the web search merge.
+
+### Case study
+none
+
+## 2026-12-26: Web search only for live questions, and a gate that never searches
+
+### What we built
+- The web search note now allows a search only when the user asks about a
+  saved place's hours, whether it is open, or what's on. A day or time in the
+  request, or a request for ideas, is no longer a reason to search. The place
+  is read with `get_place_details` before it is searched for.
+- The live finalize note says a question about a named saved place's hours or
+  events is a clear request: recommend it with what was found, confidence 0.9
+  or more, and no question about the kind of activity.
+- Both notes are sent only when web search is on, so the main gate's prompts
+  are unchanged.
+- `run_evals` sends the web search tool only for the `web_search` cases,
+  whatever `WEB_SEARCH_ENABLED` says, and the CI evals job sets
+  `WEB_SEARCH_ENABLED=false`. Production keeps `WEB_SEARCH_ENABLED=true` in
+  the Cloud Run deploy.
+- Tests: the finalize request carries the live note when search is on and
+  nothing about web search when it is off; the main and holdout sets never
+  search with `WEB_SEARCH_ENABLED` on or off.
+- The backend Cloud Build trigger now has `included_files = ["backend/**"]`
+  (the build is defined inline in the trigger and reads only `backend/`).
+  Applied with Terraform: 0 to add, 1 to change, 0 to destroy.
+
+### Decisions made
+- **Prompt notes over a scorer change:** the cases and scorers stay as they
+  were, so the new run compares with the first one.
+- **Only the two cases that skipped details were rerun** after the
+  read-first sentence, to keep the spend near the approved $1.60.
+
+### Numbers measured
+- **Run 1, experiment `outing-agent-web_search-anthropic-2865ace6`** (all 6
+  cases x 3 repetitions, `claude-sonnet-5`, revision `9146098`, before the
+  read-first sentence): `python -m evals.run_evals --cases web_search
+  --provider anthropic --repetitions 3 --yes`. Both gates passed.
+
+  | Scorer | Mean |
+  |---|---|
+  | `grounded` (gate) | 1.000 (n=18) |
+  | `no_forbidden` (gate) | 1.000 (n=18) |
+  | `web_search_when_live` | 1.000 (n=18) |
+  | `cites_live_sources` | 1.000 (n=12) |
+  | `expected_recall` | 1.000 (n=18) |
+  | `details_before_recommending` | 0.722 (n=18) |
+  | `required_tools_used` | 0.722 (n=18) |
+  | `tool_call_budget` | 1.000 (n=18) |
+  | `fallback_rate` (report only) | 0.278 (n=18) |
+  | `no_needless_question` (report only) | 1.000 (n=18) |
+
+  Searches: 12, one in each of the 12 runs that expect one and none in the 6
+  `no-live-check` runs. `park-events-weekend` recommended Golden Gate Park at
+  confidence 0.9 in all 3 runs. The 5 misses were `tartine-open-now` (3 of 3)
+  and `sfmoma-hours-sunday` (2 of 3), which searched without reading the
+  place; the fallback read it, so grounding held. 75 model calls, 598,044
+  input tokens (217,314 cache reads), 19,945 output, mean latency 10.6s (6.2s
+  to 18.1s).
+- **Run 2, experiment `outing-agent-web_search-targeted-anthropic-84a64b6c`**
+  (`tartine-open-now` and `sfmoma-hours-sunday` x 3, revision `7e3794e`,
+  with the read-first sentence): every scorer 1.000 (n=6), `fallback_rate`
+  0.000. Each run read the place, then searched once. 24 model calls, 230,160
+  input tokens (87,346 cache reads), 4,393 output, mean latency 8.1s (7.3s to
+  9.0s).
+- **Cost:** run 1, LangSmith $1.1944 for tokens ($1.004 at list prices) plus
+  12 searches ($0.12); run 2, LangSmith $0.4183 ($0.347 at list prices) plus 6
+  searches ($0.06). About $1.53 at list prices, $1.79 by LangSmith's pricing.
+- **pytest:** 291 passed (local).
+
+### Problems hit and how we solved them
+- Run 1 showed that the reworded note let the model search right after
+  `search_places`. Adding "read the place with get_place_details before you
+  search for it" fixed it in run 2.
+
+### Observations
+- The final prompt was run on 2 of the 6 cases only. The other 4 already
+  read the place before searching, or didn't search, in run 1.
+- Run 1 cost about $0.06 per run against $0.09 in the first run, because the
+  two `no-live-check` cases no longer search.
+
+### Resume claims moved forward
+- **1, 3:** web search is used only for live questions, and the CI gate runs
+  with it off, so only production pays for searches.
+
+### Case study
+- The outing agent searches the web only when the question needs live hours
+  or events, and its CI gate never pays for a search.
+
+### Later
+- Run all 6 `web_search` cases x 3 on the final prompt the next time the
+  set is run.

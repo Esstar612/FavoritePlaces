@@ -70,8 +70,8 @@ The OpenAI run needs `OPENAI_API_KEY`. `LLM_PROVIDER` in `.env` picks the provid
 
 ## Evals
 
-The eval cases live in `evals/cases.json` (27 main cases) and
-`evals/cases_holdout.json` (3 holdout cases). They run against the fixture
+The eval cases live in `evals/cases.json` (32 main cases) and
+`evals/cases_holdout.json` (6 holdout cases). They run against the fixture
 store, so they need model and LangSmith keys but no Firebase credentials.
 
 ```bash
@@ -88,7 +88,7 @@ python -m evals.show_runs --experiment EXPERIMENT_NAME --case five-stars-only
   shows thresholds but only fails on gates.
 - Thresholds come from `python -m evals.thresholds --confidence 0.99
   --experiment anthropic=... --experiment openai=... --write`. They assume a
-  full-size run (27 cases x 3 repetitions).
+  full-size run (every main case x 3 repetitions).
 - The holdout runs on request only:
   `python -m evals.sync_dataset --cases holdout` then
   `python -m evals.run_evals --cases holdout --yes`.
@@ -102,15 +102,17 @@ python -m evals.show_runs --experiment EXPERIMENT_NAME --case five-stars-only
 
 ## CI and deploy
 
-`.github/workflows/agent-ci.yml` runs on PRs and pushes to `main` that change
-`agent/` code (not Markdown), and on manual dispatch:
+`.github/workflows/agent-ci.yml` runs on every PR, on pushes to `main` that
+change `agent/` code (not Markdown) or the workflow, and on manual dispatch:
 
 1. `pytest`.
 2. `container`: builds the image and checks `/health`, a 401 without a token,
    the non-root user, and the image contents.
 3. `evals` (push to `main` and manual runs): syncs the dataset and runs the
    full suite on both providers. Any gate or threshold failure stops the
-   pipeline.
+   pipeline. The gate runs the main cases with web search off: the job sets
+   `WEB_SEARCH_ENABLED=false`, and the runner only ever sends the web search
+   tool for the `web_search` cases, so CI never pays for searches.
 4. `deploy` (push to `main` only): signs in to Google Cloud through Workload
    Identity Federation (no key file; only `main` can get credentials), pushes
    the image to Artifact Registry and deploys to Cloud Run, then smoke-checks
@@ -119,7 +121,8 @@ python -m evals.show_runs --experiment EXPERIMENT_NAME --case five-stars-only
 The Cloud Run service runs at most one instance, reads places from Firestore
 through its own service account (Firestore read-only), and gets its Anthropic
 key from Secret Manager (`anthropic-api-key`). LangSmith tracing is off in
-production, because runs there read real users' notes.
+production, because runs there read real users' notes. Production is the only
+place web search is on (`WEB_SEARCH_ENABLED=true` in the deploy).
 
 ### Environment
 

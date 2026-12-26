@@ -13,6 +13,7 @@ resource "google_cloudbuild_trigger" "backend" {
   description        = "Build and deploy to Cloud Run service favorite-places-backend on push to \"^main$\""
   service_account    = "projects/${var.project_id}/serviceAccounts/${local.compute_sa}"
   include_build_logs = "INCLUDE_BUILD_LOGS_WITH_STATUS"
+  included_files     = ["backend/**"]
   tags = [
     "gcp-cloud-build-deploy-cloud-run",
     "gcp-cloud-build-deploy-cloud-run-managed",

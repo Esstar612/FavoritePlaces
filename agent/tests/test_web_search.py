@@ -7,6 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from evals import run_evals, scorers
 from outing_agent import config
 from outing_agent.graph.builder import (
+    LIVE_FINALIZE_NOTE,
     WEB_SEARCH_NOTE,
     _answered_messages,
     build_graph,
@@ -167,6 +168,7 @@ def test_agent_requests_carry_the_capped_web_search_tool(anthropic_api):
     for request in requests:
         assert expected in request["tools"]
     assert WEB_SEARCH_NOTE.strip() in str(requests[0]["system"])
+    assert LIVE_FINALIZE_NOTE.strip() in requests[3]["messages"][-1]["content"]
     assert requests[3]["tool_choice"] == {"type": "tool", "name": "LiveRecommendationSet"}
 
 
@@ -242,6 +244,7 @@ def test_web_search_tool_is_not_sent_when_disabled(anthropic_api):
     for request in requests:
         assert all(tool.get("name") != "web_search" for tool in request["tools"])
     assert "web_search" not in json.dumps(requests[0]["system"])
+    assert "web_search" not in requests[1]["messages"][-1]["content"]
 
 
 def test_found_sources_and_searches_handle_errors():
@@ -298,8 +301,9 @@ def test_web_search_tool_definition():
     }
 
 
-def test_web_search_cases_run_on_anthropic_only_with_search_on(monkeypatch):
-    monkeypatch.setattr(config, "WEB_SEARCH_ENABLED", False)
+@pytest.mark.parametrize("enabled", [False, True])
+def test_only_the_web_search_cases_ever_search(monkeypatch, enabled):
+    monkeypatch.setattr(config, "WEB_SEARCH_ENABLED", enabled)
 
     assert run_evals.eval_providers("both", "web_search") == ["anthropic"]
     assert run_evals.eval_providers("both", "main") == sorted(config.MODELS)
@@ -307,6 +311,7 @@ def test_web_search_cases_run_on_anthropic_only_with_search_on(monkeypatch):
         config.WEB_SEARCH_MAX_USES
     )
     assert run_evals.eval_web_search_max_uses("anthropic", "main") is None
+    assert run_evals.eval_web_search_max_uses("anthropic", "holdout") is None
     assert run_evals.eval_web_search_max_uses("openai", "web_search") is None
 
 
