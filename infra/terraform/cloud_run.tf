@@ -5,6 +5,7 @@ locals {
     GOOGLE_CLOUD_PROJECT = var.project_id
     LANGSMITH_TRACING    = "false"
     CHECK_REVOKED        = "false"
+    WEB_SEARCH_ENABLED   = "true"
   }
 }
 
