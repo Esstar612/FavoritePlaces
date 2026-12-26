@@ -21,6 +21,7 @@ from outing_agent.run import (
     UnknownStartPlace,
     run_recommendation,
 )
+from outing_agent.tools.web_search import Source, web_search_max_uses
 
 GLOBAL_KEY = "*"
 RATE_WINDOW_S = 3600
@@ -89,6 +90,7 @@ class RecommendResponse(BaseModel):
     tool_calls: list[ToolCall]
     confidence: float | None
     clarifying_question: str | None
+    sources: list[Source] = []
 
 
 @lru_cache(maxsize=1)
@@ -100,7 +102,7 @@ def get_places_store() -> PlacesStore:
 def get_agent() -> Agent:
     provider = config.LLM_PROVIDER
     return Agent(
-        graph=build_graph(get_chat_model(provider)),
+        graph=build_graph(get_chat_model(provider), web_search_max_uses(provider)),
         provider=provider,
         model=config.MODELS[provider],
     )

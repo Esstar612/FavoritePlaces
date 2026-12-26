@@ -2,13 +2,20 @@ import json
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.output_parsers.openai_tools import PydanticToolsParser
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.runtime import Runtime
 
-from outing_agent.graph.state import AgentContext, AgentState, RecommendationSet
+from outing_agent.graph.state import (
+    AgentContext,
+    AgentState,
+    LiveRecommendationSet,
+    RecommendationSet,
+)
 from outing_agent.run import retrieved_place_ids
 from outing_agent.tools.places_tools import TOOLS
+from outing_agent.tools.web_search import web_search_tool
 
 SYSTEM_PROMPT = """You plan outings using only the user's own saved places.
 
@@ -24,6 +31,22 @@ outing, call plan_route once with the stops in the order the user asked for,
 even if one of the requested stops could not be found. Set optimize only when
 the user leaves the order open. One call returns every leg, so never call it
 per leg. Present the stops in the order plan_route returns."""
+
+WEB_SEARCH_NOTE = """
+
+You can also use web_search, only to check live details of saved places you
+found with the tools: opening hours, whether a place is open on a given day or
+time, and events, shows or exhibitions on there. Use it when the user asks
+about hours, whether a place is open, or what's on. Search for the saved place
+by its title and city, never with the user's notes. Never use it to find places
+the user has not saved."""
+
+LIVE_FINALIZE_NOTE = """
+
+For each recommended place you checked with web_search, put what you found
+about its hours or events in live_info, in one short sentence, and the URLs of
+the results that support it in source_urls. Leave both empty for places you
+did not check, and never state live hours or events from memory."""
 
 FINALIZE_PROMPT = """Now give the final answer in the required format: a short
 overview, the kind of answer, and the recommended places, using only place IDs
@@ -75,17 +98,29 @@ show it does not fit, but do not add any place. Keep the same kind. If a route
 is included, list the stops in its order; otherwise keep the draft's order."""
 
 FINALIZE_RESERVE_STEPS = 4
+PAUSE_TURN = "pause_turn"
+
+
+def _paused(message: AnyMessage) -> bool:
+    return (
+        isinstance(message, AIMessage)
+        and message.response_metadata.get("stop_reason") == PAUSE_TURN
+    )
 
 
 def route_after_agent(state: AgentState) -> str:
     if state["remaining_steps"] <= FINALIZE_RESERVE_STEPS:
         return "finalize"
+    if _paused(state["messages"][-1]):
+        return "agent"
     return tools_condition(state)
 
 
 def _answered_messages(messages: list[AnyMessage]) -> list[AnyMessage]:
     # Both provider APIs reject a conversation that ends on tool calls with no results.
     if messages and isinstance(messages[-1], AIMessage) and messages[-1].tool_calls:
+        return messages[:-1]
+    if messages and _paused(messages[-1]):
         return messages[:-1]
     return messages
 
@@ -168,22 +203,34 @@ def _keep_draft_places(
     return revised.model_copy(update={"kind": draft.kind, "recommendations": kept}), added
 
 
-def build_graph(model: BaseChatModel):
-    agent_model = model.bind_tools(TOOLS)
-    finalize_model = model.with_structured_output(RecommendationSet, method="function_calling")
+def _structured_model(model: BaseChatModel, server_tools: list[dict]):
+    if not server_tools:
+        return model.with_structured_output(RecommendationSet, method="function_calling")
+    # Earlier web_search blocks in the history are sent back, so the tool stays defined.
+    schema = LiveRecommendationSet
+    bound = model.bind_tools([schema, *server_tools], tool_choice=schema.__name__)
+    return bound | PydanticToolsParser(tools=[schema], first_tool_only=True)
+
+
+def build_graph(model: BaseChatModel, web_search_max_uses: int | None = None):
+    server_tools = [] if web_search_max_uses is None else [web_search_tool(web_search_max_uses)]
+    system_prompt = SYSTEM_PROMPT + (WEB_SEARCH_NOTE if server_tools else "")
+    live_note = LIVE_FINALIZE_NOTE if server_tools else ""
+    agent_model = model.bind_tools([*TOOLS, *server_tools])
+    finalize_model = _structured_model(model, server_tools)
     tools_by_name = {tool.name: tool for tool in TOOLS}
 
     def agent(state: AgentState) -> dict:
-        reply = agent_model.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+        reply = agent_model.invoke([SystemMessage(system_prompt), *state["messages"]])
         return {"messages": [reply]}
 
     def finalize(state: AgentState) -> dict:
         # Ending on a user turn avoids a forced tool call directly after an assistant turn.
         result = finalize_model.invoke(
             [
-                SystemMessage(SYSTEM_PROMPT),
+                SystemMessage(system_prompt),
                 *_answered_messages(state["messages"]),
-                HumanMessage(finalize_prompt(state)),
+                HumanMessage(finalize_prompt(state) + live_note),
             ]
         )
         return {"recommendation_set": result}
@@ -200,7 +247,7 @@ def build_graph(model: BaseChatModel):
         )
         revised = finalize_model.invoke(
             [
-                SystemMessage(SYSTEM_PROMPT),
+                SystemMessage(system_prompt),
                 *_answered_messages(state["messages"]),
                 HumanMessage(prompt),
             ]
@@ -223,7 +270,7 @@ def build_graph(model: BaseChatModel):
     graph.add_conditional_edges(
         "agent",
         route_after_agent,
-        {"tools": "tools", END: "finalize", "finalize": "finalize"},
+        {"tools": "tools", END: "finalize", "finalize": "finalize", "agent": "agent"},
     )
     graph.add_edge("tools", "agent")
     graph.add_conditional_edges(

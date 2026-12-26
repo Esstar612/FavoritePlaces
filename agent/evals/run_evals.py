@@ -15,15 +15,30 @@ from outing_agent.graph.builder import build_graph
 from outing_agent.places.store import FixturePlacesStore
 from outing_agent.providers.factory import get_chat_model
 from outing_agent.run import run_recommendation
+from outing_agent.tools.web_search import WEB_SEARCH_PROVIDERS, web_search_max_uses
 
 DEFAULT_REPETITIONS = 3
 MAX_CONCURRENCY = 4
 # Sets too small or too different to compare with thresholds set on the main cases.
-THRESHOLDLESS_CASE_SETS = {"start_place"}
+THRESHOLDLESS_CASE_SETS = {"start_place", "web_search"}
+WEB_SEARCH_CASE_SETS = {"web_search"}
 
 
-def make_target(provider: str):
-    graph = build_graph(get_chat_model(provider))
+def eval_web_search_max_uses(provider: str, case_set: str) -> int | None:
+    if case_set in WEB_SEARCH_CASE_SETS and provider in WEB_SEARCH_PROVIDERS:
+        return config.WEB_SEARCH_MAX_USES
+    return web_search_max_uses(provider)
+
+
+def eval_providers(provider: str, case_set: str) -> list[str]:
+    providers = sorted(config.MODELS) if provider == "both" else [provider]
+    if case_set in WEB_SEARCH_CASE_SETS:
+        return [p for p in providers if p in WEB_SEARCH_PROVIDERS]
+    return providers
+
+
+def make_target(provider: str, case_set: str = "main"):
+    graph = build_graph(get_chat_model(provider), eval_web_search_max_uses(provider, case_set))
     model = config.MODELS[provider]
 
     def target(inputs: dict) -> dict:
@@ -105,7 +120,10 @@ def main() -> int:
     args = parser.parse_args()
     dataset_name = CASE_SETS[args.cases][0]
 
-    providers = sorted(config.MODELS) if args.provider == "both" else [args.provider]
+    providers = eval_providers(args.provider, args.cases)
+    if not providers:
+        print(f"No provider in {args.provider} supports the {args.cases} cases.")
+        return 2
     cases = load_cases(args.cases)
     if args.case:
         unknown = sorted(set(args.case) - {case["id"] for case in cases})
@@ -150,7 +168,7 @@ def main() -> int:
     failures = []
     for provider in providers:
         results = evaluate(
-            make_target(provider),
+            make_target(provider, args.cases),
             data=data,
             evaluators=EVALUATORS,
             experiment_prefix=f"{prefix}-{provider}",

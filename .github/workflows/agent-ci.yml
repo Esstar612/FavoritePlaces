@@ -118,7 +118,7 @@ jobs:
             --concurrency 10 \
             --timeout 300 \
             --allow-unauthenticated \
-            --set-env-vars "LLM_PROVIDER=anthropic,PLACES_STORE=firestore,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,LANGSMITH_TRACING=false,CHECK_REVOKED=false" \
+            --set-env-vars "LLM_PROVIDER=anthropic,PLACES_STORE=firestore,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,LANGSMITH_TRACING=false,CHECK_REVOKED=false,WEB_SEARCH_ENABLED=true" \
             --set-secrets "ANTHROPIC_API_KEY=anthropic-api-key:latest" \
             --quiet
       - name: Smoke check

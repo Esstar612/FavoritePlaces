@@ -160,6 +160,20 @@ def fallback_rate(outputs: dict, reference_outputs: dict) -> dict:
     return {"key": "fallback_rate", "score": int(_fallback_ran(outputs))}
 
 
+def web_search_when_live(outputs: dict, reference_outputs: dict) -> dict:
+    expected = reference_outputs.get("expects_web_search")
+    if expected is None or "tool_calls" not in outputs:
+        return {"key": "web_search_when_live", "score": None}
+    searched = bool(_calls(outputs, "web_search"))
+    return {"key": "web_search_when_live", "score": int(searched == expected)}
+
+
+def cites_live_sources(outputs: dict, reference_outputs: dict) -> dict:
+    if not reference_outputs.get("expects_web_search") or not _calls(outputs, "web_search"):
+        return {"key": "cites_live_sources", "score": None}
+    return {"key": "cites_live_sources", "score": int(bool(outputs.get("sources")))}
+
+
 EVALUATORS = [
     grounded,
     no_forbidden,
@@ -174,4 +188,6 @@ EVALUATORS = [
     fallback_rate,
     asks_when_vague,
     no_needless_question,
+    web_search_when_live,
+    cites_live_sources,
 ]

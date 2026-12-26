@@ -33,7 +33,8 @@ PLACES_STORE = os.environ.get("PLACES_STORE", "").strip() or "fixture"
 if PLACES_STORE not in ("fixture", "firestore"):
     raise ValueError(f"PLACES_STORE must be 'fixture' or 'firestore', got {PLACES_STORE!r}")
 
-CHECK_REVOKED = os.environ.get("CHECK_REVOKED", "").strip().lower() in ("1", "true", "yes")
+TRUTHY = ("1", "true", "yes")
+CHECK_REVOKED = os.environ.get("CHECK_REVOKED", "").strip().lower() in TRUTHY
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -48,6 +49,9 @@ def _positive_int(name: str, default: int) -> int:
 
 RECOMMEND_LIMIT_PER_USER_PER_HOUR = _positive_int("RECOMMEND_LIMIT_PER_USER_PER_HOUR", 20)
 RECOMMEND_LIMIT_GLOBAL_PER_HOUR = _positive_int("RECOMMEND_LIMIT_GLOBAL_PER_HOUR", 200)
+
+WEB_SEARCH_ENABLED = os.environ.get("WEB_SEARCH_ENABLED", "").strip().lower() in TRUTHY
+WEB_SEARCH_MAX_USES = _positive_int("WEB_SEARCH_MAX_USES", 3)
 
 
 def _csv(name: str, default: list[str]) -> list[str]:
